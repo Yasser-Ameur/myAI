@@ -1,0 +1,15 @@
+# a new process, same memory
+$ companion run 2>/dev/null
+...
+you> What's your name?
+companion> My name is Juno — you named me that.
+you> What's my favorite color?
+companion> Your favorite color is green.
+you> What are my goals?
+companion> Open goals:
+- learn to sail
+you> I don't like green anymore. It's blue now.
+companion> I'm running in mock mode — no local model weights are loaded yet.
+you> What used to be my favorite color?
+companion> Your favorite color used to be green.
+you> quit

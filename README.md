@@ -1,247 +1,142 @@
-# myAI
+<div align="center">
 
-Local-first multimodal cognitive AI companion with persistent temporal memory,
-probabilistic personality, agent identity, modular skills and tools, local model
-adapters, voice, vision and expressive embodiment.
+<img src="docs/assets/mark.svg" width="112" alt="The myAI mark: a white speech bubble with a green bookmark on a plum tile">
 
-Everything runs on your machine. No cloud, no telemetry, no accounts.
+<h1 align="center">myAI</h1>
 
-## What it does
+**A local companion that remembers what you tell it.**<br>
+Facts go into a SQLite file on your machine, and a changed fact keeps its old value.
 
-- **Remembers** what you tell it across sessions using a temporal knowledge
-  graph (SQLite) with hybrid retrieval (lexical + semantic + graph + recency
-  + importance + confidence).
-- **Learns your personality** through a probabilistic evidence-based model
-  with traits, values, preferences, contradiction tracking, and communication
-  style adaptation.
-- **Keeps an identity** you name once and it stays named, across restarts.
-  Renaming keeps the old name queryable; a hedged guess cannot overwrite a
-  stated identity.
-- **Routes exact questions to skills** before hitting the model: arithmetic,
-  datetime, identity recall, goal management, provenance, diagnostics.
-- **Runs locally** with replaceable model adapters for LLM, STT, TTS, VAD,
-  vision and embeddings — every slot degrades to a deterministic fallback
-  when a provider is missing.
+[![Release](https://img.shields.io/github/v/release/Yasser-Ameur/myAI?label=release&style=flat-square&color=6b3a72)](https://github.com/Yasser-Ameur/myAI/releases)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-6b3a72?style=flat-square)](pyproject.toml)
+[![License MIT](https://img.shields.io/github/license/Yasser-Ameur/myAI?style=flat-square&color=555555)](LICENSE)
 
-## Why it is different
+[Features](#features) · [Try it](#try-it) · [How it works](#how-it-works) · [Models](#models) · [Status](#status)
 
-This is not a chatbot wrapper. It is a cognitive architecture:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.webp 1x, docs/assets/hero-dark@2x.webp 2x">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.webp 1x, docs/assets/hero-light@2x.webp 2x">
+  <img alt="Two terminal sessions: the first tells the companion its name, a favorite color and a goal, and the second, a new process, recalls all three and the color it replaced" src="docs/assets/hero-dark.webp" width="960">
+</picture>
 
-- **Durable memory** — salient facts commit per turn (~1 ms, no model), so
-  an ungraceful exit loses nothing. Consolidation runs at idle for subtler
-  extractions.
-- **Supersession, not overwrite** — changing a fact closes the old row and
-  inserts a new one. History is never silently deleted.
-- **Hallucinated-memory defence** — every LLM extraction must be traceable
-  to the user's own words. Ungrounded extractions are dropped.
-- **Default-deny skills** — a skill gets only what its manifest declares
-  and the config grants. No shell, no eval, no side effects without
-  confirmation.
-- **Honest benchmarks** — fallback performance is always labelled
-  `SIMULATED`; real model performance is labelled `REAL`.
+<sub>A real run with no model installed. The "mock mode" line is the stand in for a language model; the other answers come from the stored facts.</sub>
 
-## Architecture
+</div>
 
-```
-┌─────────────────────────────────────────────────┐
-│  interfaces/    CLI (14 subcommands) + HTTP API  │
-├─────────────────────────────────────────────────┤
-│  runtime/       Orchestration, config, hardware, │
-│                 memory guard, scheduler, metrics  │
-├─────────────────────────────────────────────────┤
-│  application/   Conversation, memory pipeline,   │
-│                 extraction, personality, retrieval │
-│                 identity, salience, facts         │
-├─────────────────────────────────────────────────┤
-│  domain/        Pure data: Entity, Fact, Memory,  │
-│                 PersonalityProfile, Relationship, │
-│                 UserState, AgentState             │
-├─────────────────────────────────────────────────┤
-│  core/          Protocols, events, ids, clock,    │
-│                 errors, types                     │
-└─────────────────────────────────────────────────┘
-         ↕ contracts (Protocols)
-┌─────────────────────────────────────────────────┐
-│  infrastructure/  SQLite graph, vector store,     │
-│                   model adapters (LLM, STT, TTS,  │
-│                   VAD, vision, embeddings)         │
-└─────────────────────────────────────────────────┘
-```
+## Features
 
-Application code never imports concrete providers. Every optional dependency
-degrades gracefully to a deterministic mock fallback with a clear warning.
+| You get | What it does |
+|---|---|
+| **Memory across restarts** | Clear statements such as your preferences and goals are written to SQLite on the turn you say them, before any model runs. |
+| **History, not overwrite** | Say a fact changed and the old value is closed, not erased. Ask what it used to be. |
+| **Reasons for what it knows** | Ask "how do you know my favorite color?" for the newest facts and their dates. `companion why <fact-id>` shows the sentence a fact came from. |
+| **A name you give it** | Say "You are Juno" once. A later "I think your name might be Bob" does not replace it. |
+| **Exact answers without a model** | Sums, the date, your goals, your favorites, name and projects, and its own abilities are answered by built in skills. |
+| **Your data in your hands** | Memory is kept unencrypted in `data/cognitive.db`, and `data/companion.log` records facts too. JSON export covers facts and memories, not chat turns or personality. |
+| **Swappable models** | The language model and the other model slots are chosen in [`config/companion.yaml`](config/companion.yaml). |
 
-## Skills
+## Try it
 
-Bounded, declared, permissioned capabilities with default-deny access:
+You need git and Python 3.11 or newer. No model download is needed.
 
-| Skill | What it does | Permissions |
-|-------|-------------|-------------|
-| `identity` | Name and history | `memory.read` |
-| `recall` | Current and historical facts | `memory.read` |
-| `provenance` | Why I believe something | `memory.read` |
-| `goals` | Goal management | `memory.read`, `memory.write` |
-| `capabilities` | What I can do | — |
-| `diagnostics` | Health and status | `runtime.inspect` |
-| `calculator` | Exact arithmetic (AST whitelist) | — |
-| `datetime` | Current date and time | — |
-
-See `docs/skills.md` for writing your own.
-
-## Hardware
-
-Targets a modest CPU laptop with shared-memory iGPU — no discrete GPU
-required. Profiles: `ultra_low` (8 GB), `balanced` (16 GB), `performance`,
-`gpu`, `auto`. The memory guard enforces a RAM budget and unloads models
-under pressure.
-
-Measured on Intel Core i7-1185G7 @ 3.00 GHz, 16 GB RAM, Intel Iris Xe,
-CPU-only execution: Qwen3-1.7B q4_k_m at ~10 tok/s, LLM turn ~4.2 s,
-retrieval 7 ms, process RSS 3.8 GB.
-
-## Installation
+**1. Install it**
 
 ```bash
+git clone https://github.com/Yasser-Ameur/myAI
+cd myAI
 python -m venv .venv
-source .venv/bin/activate   # or .venv\Scripts\Activate on Windows
+source .venv/bin/activate
 pip install -e .
-pip install -e ".[dev]"
 ```
 
-Runs with no models installed (fallback mocks, fully deterministic):
+On Linux the command may be `python3`. On Windows use `py`, and activate with `.venv\Scripts\activate` (PowerShell) or `source .venv/Scripts/activate` (Git Bash). If PowerShell refuses the script, first run `Set-ExecutionPolicy -Scope Process RemoteSigned`.
+
+**2. Tell it something**
 
 ```bash
-companion run
+companion run 2>/dev/null
 ```
 
-### Model installation
+Type `You are Juno.` and `My favorite color is green.`, then `quit`. Logs go to stderr, which `2>/dev/null` hides; in PowerShell write `2>$null`.
 
-Models are downloaded on demand. No weights are shipped with the repository.
+**3. Start it again and ask**
 
 ```bash
-# Install optional provider dependencies
-pip install -e ".[llm]"       # llama-cpp-python
-pip install -e ".[stt]"       # faster-whisper
-pip install -e ".[tts]"       # kokoro-onnx, soundfile, piper-tts
-pip install -e ".[embeddings]"
-pip install -e ".[vad]"       # onnxruntime
-pip install -e ".[vision]"    # mediapipe
-
-# Download and verify models
-companion models list
-companion models install qwen3-1.7b whisper-base kokoro-82m bge-small-en silero-vad face-landmarker
+companion run 2>/dev/null
 ```
 
-See `docs/models.md` and `docs/replacing-models.md` for offline install and
-swapping in your own models per slot.
+Type `What's your name?` and `What's my favorite color?`. Run these from the repository folder, where the config is.
 
-## Quick start
+<details>
+<summary><b>Commands</b></summary>
 
-```bash
-companion doctor                 # environment + hardware + slots
-companion run                    # interactive REPL (stdin, no models needed)
-companion api                    # HTTP API on http://127.0.0.1:8377
-companion benchmark              # honest slot benchmarks (SIMULATED label when mocked)
-companion runtime                # runtime health + profile + metrics
-companion memory list            # inspect stored memories
-companion personality inspect    # inspect the probabilistic personality
-companion graph facts            # inspect the knowledge graph
-companion identity show          # who the companion currently is, and why
-companion identity history       # every name it has had
-companion why <fact-id>          # evidence behind a stored belief
-companion skills list            # skills, with reasons for any unavailable
-companion data export ./backup   # portable cognitive state (never weights)
-companion models install qwen3-1.7b   # download and verify a model
+<br>
+
+| Command | What it does |
+|---|---|
+| `companion doctor` | Reports the config, hardware, model slots (marked `FALLBACK` when not real), storage and skills. |
+| `companion api` | Serves `/health`, `/metrics`, `/runtime` and `POST /chat` on `127.0.0.1:8377`. There is no login. |
+| `companion graph facts` | Lists current facts with ids and dates. Replaced ones are hidden. |
+| `companion why <id>` | Shows a fact and the sentence it came from. |
+| `companion memory list` | Lists memories. `lock` and `correct` change one. `forget` only marks it: the text stays. |
+| `companion identity history` | Lists every name it has had. |
+| `companion skills list` | Lists the skills, and why any is unavailable. |
+| `companion data export ./backup` | Writes facts, memories and more as JSON. Chat turns and personality are left out. |
+| `companion benchmark` | Times the language model slots and labels stand ins `SIMULATED`. |
+
+`companion --help` lists the rest.
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart TB
+    you["You<br/>terminal or HTTP"] --> save["Save clear statements"]
+    save --> graph[("SQLite<br/>facts with dates and evidence")]
+    save --> skill{"Can a skill<br/>answer it?"}
+    skill -->|yes| reply["Reply"]
+    skill -->|no| model["Retrieve memories,<br/>ask the model"]
+    graph --> skill
+    model --> reply
 ```
 
-## Does it actually remember?
+Skill routing matches patterns, so an unusual phrasing goes to the model instead. A skill gets only the permissions that the config grants it ([writing a skill](docs/skills.md)).
 
-```bash
-companion run
-you> You are Jarvis.
-you> My favorite color is purple.
-you> quit
+Model extraction uses a second, smaller model (`companion models install qwen3-0.6b`, 429 MB). It keeps only what it can trace to your own words ([memory](docs/memory.md)).
 
-companion run
-you> What's your name?
-companion> My name is Jarvis — you named me that.
-you> What's my favorite color?
-companion> Your favorite color is purple.
-```
+## Models
 
-Both answers come from the graph, not from chat history — the identity is
-reconstructed before any model call. See `docs/final-report.md` for measured
-numbers and `docs/system-map.md` for what is verified versus assumed.
+Without extras, every model slot runs a deterministic stand in: replies are fixed text and memory search is not semantic. The adapters below are real code, each with its own install.
 
-## HTTP API
+| Slot | Adapter | Needs |
+|---|---|---|
+| Language | llama.cpp | `pip install -e ".[llm]"`, which builds from source and needs a C++ compiler, and `companion models install qwen3-1.7b` (1.28 GB) |
+| Language | OpenAI compatible server | A server you run, set in the config. Remote hosts are refused unless you allow them. |
+| Embeddings | ONNX, bge small | `.[embeddings]`, `pip install tokenizers` and the `bge-small-en` model |
+| Speech to text | faster-whisper | `.[stt]` and a Whisper model |
+| Text to speech | Kokoro or Piper | `.[tts]` and a voice model. The installer has no Piper voice. |
+| Voice detection | Silero | `.[vad]` and the `silero-vad` model |
+| Face | MediaPipe | `.[vision]`, the `face-landmarker` model and a camera |
 
-| Method | Path        | Description                          |
-|--------|-------------|--------------------------------------|
-| GET    | `/health`   | liveness + degraded-mode status      |
-| GET    | `/metrics`  | runtime metrics (events, latencies)  |
-| GET    | `/runtime`  | hardware profile, slots, personality |
-| POST   | `/chat`     | `{"text": "...", "source": "text"}`  |
+Spoken input also needs a microphone and the `sounddevice` package, which the voice extras do not list. There is no drawn avatar, only a console driver for the expression state.
 
-## Configuration
+With real weights on an Intel i7-1185G7, CPU only, a model turn took 4.2 to 5.3 s ([measurements](docs/final-report.md#performance)). Offline setup and swapping are in [models](docs/models.md) and [replacing models](docs/replacing-models.md).
 
-All provider and model selection lives in `config/companion.yaml`. Application
-code never hard-codes a model name. Environment variables can override any
-value.
+## Status
 
-## Privacy
+| Tested | Not tested yet |
+|---|---|
+| Unit, integration and simulation tests: 145 pass, 1 fails, 2 are skipped (Windows 11, Python 3.14, CUDA GPU) | Voice, camera and avatar on real hardware |
+| Text chat with real weights across restarts, per the [status report](docs/final-report.md) | French or mixed language extraction, which is English only today |
+| The fallback run shown above | Personality behaviour over many conversations |
 
-- Cloud is disabled by default (`privacy.cloud_enabled: false`).
-- Telemetry is off (`privacy.telemetry: false`).
-- The API server binds to `127.0.0.1` only.
-- All data stays in `data/cognitive.db` on your machine.
-- You can export and audit your entire cognitive state:
-  `companion data export ./backup`.
+Run the tests with `pip install -e ".[dev]"` then `python -m pytest`. The skipped tests restart with a real model and need `COMPANION_E2E=1`. The failing one is a hardware profile test that does not expect a CUDA GPU. There is no CI.
 
-## Testing
+Known rough edges: `companion memory forget` only marks a memory. Its text stays in the database and in exports, the matching fact still answers, and semantic search can still return it. `companion personality inspect` fails on every run.
 
-```bash
-python -m pytest tests -q
-python -m ruff check src tests
-```
-
-146 tests covering unit, integration and simulation suites. The E2E durability
-tests (`COMPANION_E2E=1`) run real subprocess restarts to verify memory
-survives process termination.
-
-## Documentation
-
-- `docs/architecture.md` — layers, data flow, event bus, runtime components
-- `docs/system-map.md` — per-subsystem state, failure modes, verification status
-- `docs/memory.md` — durability model, episode pipeline, supersession,
-  hallucinated-memory defence
-- `docs/identity.md` — identity authority, renaming, name history
-- `docs/skills.md` — writing a skill, permissions, the built-in set
-- `docs/tools.md` — tool manifests, risk classes, confirmation
-- `docs/personality.md` — evidence model, dimensions, update math, contradictions
-- `docs/models.md` — slots, providers, fallbacks, offline install, tuning
-- `docs/hardware.md` — profiles, RAM budget, Vulkan gating
-- `docs/replacing-models.md` — swap in your own models per slot
-- `docs/final-report.md` — status report with honest measured numbers
-
-## Known limitations
-
-- Voice, camera and avatar need real hardware; not verified end-to-end on
-  CI.
-- Generation is ~10 tok/s on CPU. Only a smaller model, shorter budget, or
-  GPU offload changes this.
-- Salient extraction is English-only.
-- The grounding filter is lexical — deliberately biased toward false
-  negatives.
-- Skill routing is regex-based; paraphrases fall through to the model.
-
-## Roadmap
-
-1. Verify the voice pipeline end-to-end on real hardware.
-2. French/mixed-language salient extraction.
-3. Longitudinal simulation for personality convergence.
-4. Move consolidation fully to idle-only budget.
-5. Document ingestion and notes skill.
+More: [architecture](docs/architecture.md), [system map](docs/system-map.md), [identity](docs/identity.md), [personality](docs/personality.md), [tools](docs/tools.md), [hardware profiles](docs/hardware.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

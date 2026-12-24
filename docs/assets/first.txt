@@ -1,0 +1,10 @@
+# first run, no model installed
+$ companion run 2>/dev/null
+...
+you> You are Juno.
+companion> I'm running in mock mode — no local model weights are loaded yet.
+you> My favorite color is green.
+companion> I'm running in mock mode — no local model weights are loaded yet.
+you> I want to learn to sail.
+companion> I'm running in mock mode — no local model weights are loaded yet.
+you> quit

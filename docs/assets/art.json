@@ -1,0 +1,8 @@
+{"name":"myAI","tagline":"A local companion that remembers what you tell it.","mark":"mark.svg",
+"themes":{
+"dark":{"panel":"#1a0f1f","glow":"#4a2752","edge":"#43304a","body":"#140c19","text":"#efe8f2","dim":"#a693ad","accent":"#8fd6a4"},
+"light":{"panel":"#efe6f1","glow":"#d7bfdc","edge":"#ddd0e0","body":"#ffffff","text":"#2a1c30","dim":"#77637e","accent":"#2e7a4a"}},
+"hero":{"height":770,"items":[
+{"type":"terminal","src":"first.txt","x":56,"y":40,"w":800,"size":16,"bar":"first run"},
+{"type":"terminal","src":"restart.txt","x":424,"y":320,"w":800,"size":16,"bar":"after a restart"}]},
+"social":{"top":150,"width":490,"items":[{"type":"terminal","src":"restart.txt","x":576,"y":108,"w":668,"size":13.6,"bar":"after a restart"}]}}
