@@ -93,11 +93,11 @@ Type `What's your name?` and `What's my favorite color?`. Run these from the rep
 ```mermaid
 flowchart TB
     you["You<br/>terminal or HTTP"] --> save["Save clear statements"]
-    save --> graph[("SQLite<br/>facts with dates and evidence")]
+    save --> facts[("SQLite<br/>facts with dates and evidence")]
     save --> skill{"Can a skill<br/>answer it?"}
     skill -->|yes| reply["Reply"]
     skill -->|no| model["Retrieve memories,<br/>ask the model"]
-    graph --> skill
+    facts --> skill
     model --> reply
 ```
 
