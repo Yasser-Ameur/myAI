@@ -1,3 +1,4 @@
+from companion.runtime import hardware
 from companion.runtime.hardware import (
     HardwareProfile,
     build_hardware_profile,
@@ -16,7 +17,8 @@ def test_balanced_profile_budget():
     assert profile.preferred_execution_mode == "cpu_first"
 
 
-def test_auto_profile_scales_with_ram():
+def test_auto_profile_scales_with_ram(monkeypatch):
+    monkeypatch.setattr(hardware, "detect_gpu_backend", lambda: (False, "none", True))
     small = build_hardware_profile("auto", total_ram_mb=6144)
     laptop16gb = build_hardware_profile("auto", total_ram_mb=16106)
     big = build_hardware_profile("auto", total_ram_mb=65536)
@@ -24,6 +26,11 @@ def test_auto_profile_scales_with_ram():
     assert laptop16gb.profile_name == "balanced"  # a real 16 GB laptop
     assert big.profile_name == "performance"
     assert small.ram_budget_mb < laptop16gb.ram_budget_mb < big.ram_budget_mb
+
+
+def test_auto_profile_adopts_a_dedicated_gpu(monkeypatch):
+    monkeypatch.setattr(hardware, "detect_gpu_backend", lambda: (True, "cuda", False))
+    assert build_hardware_profile("auto", total_ram_mb=16106).profile_name == "gpu"
 
 
 def test_gpu_profile_upgrade():

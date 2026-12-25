@@ -127,11 +127,11 @@ With real weights on an Intel i7-1185G7, CPU only, a model turn took 4.2 to 5.3 
 
 | Tested | Not tested yet |
 |---|---|
-| Unit, integration and simulation tests: 145 pass, 1 fails, 2 are skipped (Windows 11, Python 3.14, CUDA GPU) | Voice, camera and avatar on real hardware |
+| Unit, integration and simulation tests: 147 pass, 2 are skipped (Windows 11, Python 3.14, CUDA GPU) | Voice, camera and avatar on real hardware |
 | Text chat with real weights across restarts, per the [status report](docs/final-report.md) | French or mixed language extraction, which is English only today |
 | The fallback run shown above | Personality behaviour over many conversations |
 
-Run the tests with `pip install -e ".[dev]"` then `python -m pytest`. The skipped tests restart with a real model and need `COMPANION_E2E=1`. The failing one is a hardware profile test that does not expect a CUDA GPU. There is no CI.
+Run the tests with `pip install -e ".[dev]"` then `python -m pytest`. The skipped tests restart with a real model and need `COMPANION_E2E=1`. There is no CI.
 
 Known rough edges: `companion memory forget` only marks a memory. Its text stays in the database and in exports, the matching fact still answers, and semantic search can still return it. `companion personality inspect` fails on every run.
 
